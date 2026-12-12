@@ -47,11 +47,9 @@ ram.runtime = "50M"
     default = "en"
 
     [install.admin]
-    ask.en = "Choose administrator account"
     type = "user"
 
     [install.password]
-    ask.en = "Set password for administrator account"
     type = "password"
 
     #[install.elasticsearch_enabled]
