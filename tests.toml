@@ -25,5 +25,5 @@ test_format = 1.0
     # Curl tests to validate that the app works
     # -------------------------------
     [default.curl_tests]
-    #curl https://your.instance/healthz
-    #curl https://your.instance/api/v1/instance
+    curl https://$domain/healthz
+    curl https://$domain/api/v1/instance
