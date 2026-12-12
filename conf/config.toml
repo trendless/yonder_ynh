@@ -1,0 +1,614 @@
+# Yonder configuration
+#
+# Copy this file to config.toml and adjust the values.
+#
+# Resolution order (highest priority wins):
+#   1. database overlays (config_overlays table, set via admin panel/CLI)
+#   2. environment variables — YONDER_ prefix, __ as nesting separator,
+#      e.g. YONDER_DATABASE__URL or YONDER_INSTANCE__NAME
+#   3. this file
+#   4. built-in defaults
+#
+# `yonder config list` prints every key as both `toml.path` and
+# `YONDER_ENV__NAME`. Prefer environment variables (or .env) for secrets.
+
+[server]
+host = "127.0.0.1"
+port = __PORT_HOST__
+# tracing filter directive (e.g. "info", "debug", "yonder=debug,sqlx=warn").
+# RUST_LOG overrides this when set.
+log_level = "info"
+# pretty | compact | json
+log_format = "compact"
+# Trusted reverse-proxy hops used to resolve the client IP from
+# X-Forwarded-For. Keep 0 when no proxy is in front.
+trusted_proxy_hops = 0
+# Run pending schema migrations on startup. Disable to manage migrations
+# explicitly via `yonder migrate`.
+migrate_on_start = true
+
+[database]
+url = "postgres://__DB_USER__:__DB_PWD__@127.0.0.1:5432/__DB_NAME__"
+max_connections = 10
+min_connections = 1
+# Seconds a request may wait for a pooled connection before failing.
+acquire_timeout_seconds = 5
+# Seconds an idle pooled connection is kept.
+idle_timeout_seconds = 600
+
+[redis]
+url = "redis://127.0.0.1:6379/__REDIS_DB__"
+# Maximum connections in the async pool.
+pool_size = 10
+# Prefix for every Redis key Yonder writes ({key_prefix}:cache:… etc.).
+key_prefix = "__APP__"
+
+[jobs]
+# Run the background worker in-process with `serve`; set false to run
+# the dedicated `yonder worker` binary instead.
+enabled = true
+# Worker tasks draining each queue concurrently. Per-lane overrides
+# below fall back to this value when unset.
+concurrency = 4
+# Consumer override for the publish queue (scheduled posts, quote
+# authorization). Unset uses `concurrency`.
+# publish_concurrency = 4
+# Consumer override for the remote_status queue (quote/pin/media fetch
+# jobs). Unset uses `concurrency`.
+# remote_status_concurrency = 4
+# Consumer override for the remote queue (actor/network/media/
+# Webmention fetches). Unset uses `concurrency * 2`.
+# remote_concurrency = 8
+# Consumer override for the remote_bulk queue (large remote walks).
+# Unset uses `concurrency`.
+# remote_bulk_concurrency = 4
+# Consumer override for the bulk queue. Unset uses `concurrency`.
+# bulk_concurrency = 4
+# Global cap on concurrently executing remote-queue jobs across
+# remote_status/remote/remote_bulk. Unset disables the cap.
+# remote_max_in_flight = 24
+# Per-domain enqueue budget for remote jobs, in jobs/minute (0
+# disables). Protects the queues from one broken/hostile domain.
+remote_enqueue_per_domain_per_minute = 120
+# Consecutive remote-job failures to one domain before fetches to it
+# pause for remote_circuit_cooldown_seconds (0 disables).
+remote_circuit_failure_threshold = 5
+remote_circuit_cooldown_seconds = 900
+# Delivery attempts before a job is dead-lettered. The default keeps a
+# failing job retrying for roughly a day.
+max_attempts = 16
+# Exponential backoff: base ^ attempt seconds, capped at
+# backoff_max_seconds.
+backoff_base_seconds = 10
+backoff_max_seconds = 3600
+# Maximum execution time per job attempt; a timed-out job retries
+# normally. Must stay under reclaim_idle_seconds.
+handler_timeout_seconds = 240
+# Pending entries idle this long are reclaimed from dead workers.
+reclaim_idle_seconds = 300
+# Approximate maximum length of the dead-letter streams.
+stream_maxlen = 10000
+# Delayed-job poll cadence in milliseconds.
+poll_interval_ms = 1000
+
+[instance]
+# Acct/WebFinger domain — local handles render as @user@<domain>.
+# Bare hostname, no scheme or path; it need not be the host the app is
+# served on. May differ from the federation origin — see
+# federation.base_url and docs/instance.md "Domains".
+domain = "__DOMAIN__"
+name = "Yonder"
+description = ""
+short_description = ""
+# BCP-47 languages the instance primarily operates in.
+languages = ["__LANGUAGE__"]
+# contact_name = "Instance Admin"
+# contact_email = "admin@example.com"
+# contact_url = "https://example.com/@admin"
+# logo_path = "/var/lib/yonder/logo.png"
+# banner_path = "/var/lib/yonder/banner.png"
+# Server rules shown on the /about page.
+rules = []
+# Publish the list of moderated instances over API/UI.
+expose_moderated_instances = true
+# Serve the list of known remote domains at /api/v1/instance/peers.
+peers_api_enabled = true
+# Cron expression for pre-calculating the public instance counters
+# (`user_count`, `status_count`, `domain_count`). Set to "" to disable;
+# a cache miss still computes them inline as a fallback.
+stats_refresh_schedule = "0 */3 * * *"
+# Enable the profile directory.
+directory_enabled = true
+# Personal-instance mode: anonymous visitors to `/` are redirected to
+# this local profile (`/@user`). Must be a valid local username; unset
+# or empty keeps the public landing feed. Signed-in users still get the
+# normal home timeline.
+# single_user = "alice"
+
+[i18n]
+# Locale used when neither the user's stored preference nor the
+# client's Accept-Language is a supported locale (en/es/it/de/ar).
+fallback_locale = "en"
+
+[auth]
+# open | approval-required | closed
+registration_mode = "closed"
+# Allow non-admin/mod users to generate invite links. Unset means
+# enabled while registrations are open, disabled otherwise.
+# invite_links_enabled = true
+# Custom message shown on approval-required registration forms
+# (≤ content.max_registration_message_length).
+# registration_message = ""
+require_email_verification = true
+# Signing secret for session/token material — set it via
+# YONDER_AUTH__SECRET_KEY rather than committing it here.
+# Also load-bearing for two-factor authentication: it is the HKDF
+# master key encrypting TOTP secrets at rest — TOTP enrollment fails
+# with a 500 while this is unset.
+# secret_key = ""
+# OAuth access-token lifetime in minutes. 0 = tokens never expire —
+# the Mastodon behaviour: web and mobile sessions stay valid until
+# revoked (Security → Sessions / authorized apps), and /oauth/token
+# responses omit expires_in. Set a positive value to force expiry
+# (clients then need the refresh-token grant to stay logged in).
+access_token_expiry_minutes = 0
+# Refresh-token lifetime in days; only relevant when
+# access_token_expiry_minutes is non-zero.
+refresh_token_expiry_days = 30
+
+[federation]
+enabled = true
+# When false, instance content requires authentication to view.
+public = true
+# Allow remote relays to subscribe to all public posts.
+allow_relays = true
+# Sign outbound object fetches with the instance HTTP signature.
+sign_fetches = true
+# Require HTTP signatures on inbound ActivityPub fetches.
+authorized_fetch = false
+# Wire format for outbound signed requests: "draft-cavage" or "rfc9421".
+# Inbound requests are verified in either format.
+signature_scheme = "draft-cavage"
+# Public base URL for ActivityPub identifiers (scheme included) — the
+# origin actor/object IRIs are minted under. Defaults to
+# https://{instance.domain}. Set explicitly for http dev, containerized
+# federation tests, or a domain split: leave instance.domain as the
+# handle domain (@user@example.com) and point this at the host serving
+# the app (e.g. https://social.example.com). See docs/instance.md
+# "Domains".
+# base_url = "http://localhost:4000"
+# Allow federation traffic to loopback/private targets. Dev/test only.
+allow_private_targets = false
+# Maximum depth of incoming federated reply threads to fetch.
+max_reply_depth = 100
+follow_handshake_timeout_seconds = 30
+# Timeout for the initiation of outbound HTTP requests.
+request_timeout_seconds = 10
+# Timeout for the completion of outbound HTTP requests.
+receive_timeout_seconds = 30
+# Number of outbound HTTP connections to keep open.
+pool_size = 10
+# proxy_url = "http://proxy.example:3128"
+# user_agent = "Yonder/0.1.0"
+# Maximum number of items to fetch from a remote collection.
+max_collection_objects = 50
+# Remote activities older than this are pruned when no local user has
+# interacted with them.
+remote_activity_retention_days = 30
+# Optional 5-field cron expression scheduling remote-activity pruning.
+# remote_activity_prune_schedule = "0 4 * * *"
+# NodeInfo software names that receive a delivery-time `Note` variant of
+# Page/Article/Event objects (the title is folded into the body): those
+# servers render converted types as title+link without the body. Every
+# other host receives the canonical document. Case-insensitive.
+# mastodon_note_software = ["mastodon", "fedibird", "hometown", "catodon", "ecko"]
+# Federation allowlist: when any entry is set here (or rows exist in
+# the `domain_allows` table, manageable over the admin API/CLI/CSV),
+# the instance federates ONLY with the listed servers and treats every
+# other instance as blocked. Mutually exclusive with domain blocks —
+# the server refuses to start while both are configured. Entries set here
+# are enforced but do not appear in the admin/CLI list or CSV export, which
+# expose only the mutable domain_allows table.
+# allowed_instances = ["friend.example", "neighbor.example"]
+# 5-field cron for the delivery-ledger reconciler — re-enqueues
+# `deliveries` rows still pending past next_attempt_at (lost queue
+# jobs). Set to "" to disable.
+delivery_sweep_schedule = "*/15 * * * *"
+# 5-field cron for the periodic profile-field `rel="me"` re-verification
+# sweep over local accounts. Set to "" to disable — verification on
+# profile edit is enqueued regardless.
+profile_link_verification_schedule = "0 4 * * *"
+# Optional 5-field cron for the stale-remote-actor sweep — re-fetches
+# remote actor documents whose cached copy is older than the profile
+# refresh window (24h), catching profile edits whose Update activity
+# never arrived. Profile reads self-refresh stale actors regardless.
+# remote_actor_refresh_schedule = "0 5 * * *"
+
+[groups]
+# Master switch for local Threadiverse-style groups (communities).
+# Remote group actors remain readable regardless; disabling this stops
+# new local group creation and hides the instance feature flag.
+enabled = true
+# open | admin | disabled — who may create local groups.
+creation = "open"
+# Maximum live local groups owned by one account. 0 disables the cap.
+max_local_groups = 5
+# Default posting policy for new groups: anyone | members | moderators.
+default_posting_policy = "anyone"
+# Maximum moderators per group, including the owner. Must be at least 1.
+max_moderators = 10
+
+[media]
+# local | s3
+backend = "local"
+local_path = "__DATA_DIR__/media"
+# s3_endpoint = "https://s3.amazonaws.com"
+# s3_bucket = "yonder-media"
+# Prefer YONDER_MEDIA__S3_ACCESS_KEY / YONDER_MEDIA__S3_SECRET_KEY.
+# s3_access_key = ""
+# s3_secret_key = ""
+# s3_region = "us-east-1"
+# Path-style bucket addressing (required by MinIO and most
+# S3-compatible stores).
+s3_force_path_style = true
+# Optional public/CDN base URL media links point at directly. Unset:
+# media is proxied through GET /media/{key}.
+# s3_public_base_url = "https://cdn.example.com"
+# Maximum upload size in bytes (default: 50 MiB).
+max_upload_size = 52428800
+# Maximum avatar/banner upload size in bytes (default: 2 MiB).
+max_avatar_size = 2097152
+# Maximum custom-emoji file size in bytes (default: 256 KiB).
+max_emoji_size = 262144
+# Cumulative uncompressed cap for emoji zip imports (bytes, default 50 MiB).
+max_emoji_zip_uncompressed = 52428800
+# Fetch and cache remote media attachments instead of serving them
+# from the remote instance.
+fetch_remote_media = false
+# Optional 5-field cron expression scheduling remote-media cleanup
+# (only relevant when fetch_remote_media = true).
+# remote_cleanup_schedule = "0 5 * * *"
+# Cleanup thresholds: total cached bytes / file age.
+remote_cleanup_max_bytes = 10737418240
+remote_cleanup_max_age_days = 7
+strip_exif = true
+max_attachments_per_post = 4
+# Unattached uploads older than this are deleted by the orphan cleanup
+# (days). Media reserved by a scheduled status is never orphaned.
+orphan_retention_days = 7
+# 5-field cron for the orphan-media cleanup. Set to "" to disable.
+orphan_cleanup_schedule = "30 3 * * *"
+
+[email]
+# Outgoing mail server. Email is disabled until smtp_host is set.
+smtp_host = "127.0.0.1"
+smtp_port = 587
+smtp_username = "__APP__@__DOMAIN__"
+# Prefer YONDER_EMAIL__SMTP_PASSWORD.
+# smtp_password = ""
+# SMTP transport security:
+#   "starttls" — plaintext connect upgraded via STARTTLS (submission,
+#                port 587); the default.
+#   "implicit" — TLS from the first byte (SMTPS, port 465).
+#   "off"      — unencrypted; credentials cross the wire in cleartext
+#                and a warning is logged when the transport is built.
+# Booleans are accepted for compatibility: true = "starttls",
+# false = "off". Match the mode to the port — a STARTTLS client on an
+# implicit-TLS port deadlocks during connect.
+smtp_tls = "starttls"
+from_address = "Yonder <__APP__@__DOMAIN__>"
+# Per-class send toggles — welcome on signup, address verification,
+# password reset, and moderation account-status notices.
+send_welcome = true
+send_verification = true
+send_password_reset = true
+send_account_status = true
+
+[search]
+# Allow unauthenticated users to search.
+unauthenticated_enabled = true
+# Fetch remote results (actors, posts) when a search doesn't match locally.
+remote_fetch = true
+# Optional Elasticsearch/OpenSearch URL for indexed search. When set,
+# an ES backend serves search; seed it with
+# `yonder run-job search_index_backfill --payload '{"entity":"all"}'`.
+# elasticsearch_url = "http://localhost:9200"
+# Index-name prefix ({prefix}-statuses / {prefix}-accounts).
+# elasticsearch_index_prefix = "__APP__"
+# Optional cron (5-field) enqueuing a full index backfill — periodic
+# reconciliation for write paths the sync hooks miss (e.g. imports).
+# reindex_schedule = "0 5 * * *"
+
+[http]
+# Enable CORS — only with an explicit origin allow-list.
+cors_enabled = false
+# cors_origins = ["https://app.example.com"]
+# mailto: contact embedded in WebPush requests.
+# webpush_subject = "mailto:admin@example.com"
+# VAPID keys for WebPush. Prefer YONDER_HTTP__VAPID_PRIVATE_KEY.
+# vapid_public_key = ""
+# vapid_private_key = ""
+
+# Rate limits: `limit` requests per `period_seconds`.
+# `authenticated_limit` overrides `limit` for authenticated requests.
+[rate_limit.search]
+limit = 20
+period_seconds = 60
+authenticated_limit = 60
+
+[rate_limit.timeline]
+limit = 5
+period_seconds = 10
+# Higher ceiling for signed-in clients — a page load fires several
+# timeline-bucket reads (timeline + conversations + profile + emojis).
+authenticated_limit = 30
+
+[rate_limit.account_creation]
+limit = 5
+period_seconds = 60
+
+# Follow/unfollow requests.
+[rate_limit.relation]
+limit = 10
+period_seconds = 60
+
+# Status create/update/delete.
+[rate_limit.status]
+limit = 15
+period_seconds = 60
+
+# Media uploads (/api/v1/media, /api/v2/media).
+[rate_limit.media]
+limit = 30
+period_seconds = 300
+
+[rate_limit.authentication]
+limit = 5
+period_seconds = 60
+# verify_credentials and the streaming handshake run on every app
+# boot; signed-in users get a workable ceiling while the anonymous
+# 5/min still guards token/credential probing.
+authenticated_limit = 60
+
+# Inbound ActivityPub inbox POSTs (per remote IP).
+[rate_limit.federation_inbox]
+limit = 300
+period_seconds = 300
+
+# Inbound Webmention POSTs (per remote IP).
+[rate_limit.webmention]
+limit = 60
+period_seconds = 300
+
+[polls]
+max_options = 10
+max_option_chars = 200
+min_duration_seconds = 300
+# Default: 30 days.
+max_duration_seconds = 2592000
+
+[events]
+# `enabled = false` blocks new event creation and hides the SPA's
+# event surfaces; inbound Event parsing always runs.
+enabled = true
+# Inferred endTime for open-ended events; clamped to 1 minute - 1 week.
+default_duration_minutes = 180
+max_locations = 5
+max_categories = 3
+# Inbound parser keeps unknown category tokens (plan.md §6); this
+# flag gates custom categories in local authoring (later section).
+allow_custom_categories = false
+reminder_lead_minutes = 60
+remote_refresh_after_minutes = 360
+# Cron for the event_reminder_sweep job (every 5 min); empty disables.
+reminder_sweep_schedule = "*/5 * * * *"
+# Map link target for physical event locations: "osm" (default) or
+# "google". Links need no API key; only the embedded preview is OSM.
+map_provider = "osm"
+
+# Server-side place lookup for the composer address autocomplete and
+# the pl-fe location_id flow. provider = "nominatim" proxies a
+# Nominatim instance (their usage policy requires a descriptive
+# user_agent; self-hosting is recommended for busy instances);
+# provider = "google" calls the Geocoding API and needs
+# google_api_key (prefer the YONDER_EVENTS__GEOCODING_GOOGLE_API_KEY
+# env var). The search endpoint is rate-limited under `search`.
+[events.geocoding]
+provider = "none"
+nominatim_url = "https://nominatim.openstreetmap.org"
+user_agent = ""
+google_api_key = ""
+
+[content]
+max_post_length = 5000
+max_bio_length = 5000
+max_display_name_length = 100
+max_profile_fields = 10
+max_profile_field_name_length = 250
+max_profile_field_value_length = 2000
+max_username_length = 100
+max_registration_message_length = 5000
+max_report_comment = 2000
+# Maximum number of items in RSS/Atom feeds.
+max_feed_items = 50
+# Maximum filters per account (default: 100).
+max_filters = 100
+# Maximum keywords per filter (default: 100).
+max_filter_keywords = 100
+# Maximum number of pinned posts per account.
+max_pinned_posts = 5
+# URL schemes accepted in posts, profile fields and link preview fetches.
+valid_url_schemes = ["http", "https"]
+# google-web | google-api | deepl | libretranslate
+translation_backend = "google-web"
+# Prefer YONDER_CONTENT__GOOGLE_TRANSLATE_API_KEY / YONDER_CONTENT__DEEPL_API_KEY.
+# google_translate_api_key = ""
+# deepl_api_key = ""
+# DeepL endpoint override — defaults to the free tier
+# (https://api-free.deepl.com); pro keys use https://api.deepl.com.
+# deepl_api_url = "https://api.deepl.com"
+# libretranslate_url = "https://translate.example.com"
+# libretranslate_api_key = ""
+# text/plain | text/markdown
+default_post_content_type = "text/plain"
+# Fetch Open Graph metadata for the first link of a status.
+link_previews = true
+# Redis TTL for per-URL link-preview metadata (hours).
+link_preview_cache_hours = 24
+# 5-field cron re-enqueueing due scheduled statuses (lost-job
+# recovery). Set to "" to disable.
+scheduled_status_sweep_schedule = "0 * * * *"
+# 5-field cron enqueueing due scheduled status deletions
+# (users' scheduled_deletion_days setting). Set to "" to disable.
+scheduled_deletion_sweep_schedule = "0 * * * *"
+
+[math]
+# LaTeX formula rendering (mathstodon-style). Delimited formulas in
+# post text — $…$, $$…$$, \(…\), \[…\] — are rendered to images by an
+# administrator-provided command and stored as ordinary media
+# attachments, so they display inline here and federate as standard
+# images to clients without formula support. Disabled by default.
+enabled = false
+# Renderer command, split on whitespace into argv (no shell). Contract:
+# invoked as `<command>… inline|display`, the LaTeX source (without
+# delimiters) on stdin, PNG bytes on stdout. Non-zero exit, timeout or
+# empty stdout leaves the formula as literal text.
+#
+# Any stdin→PNG converter works — the trailing mode arg may be ignored.
+# Options (see docs/posting.md "Renderer options"):
+#   command = "/usr/local/bin/latex-math-render.sh"   # tectonic/pdflatex → pdftoppm (scripts/)
+#   command = "node /app/scripts/math-renderer-example.mjs"  # MathJax+sharp
+#   command = "/usr/bin/latex2png"                    # pre-made wrapper, if stdin/stdout compatible
+# Maximum distinct formulas rendered per post. Formula images are
+# inline content — they don't consume media.max_attachments_per_post
+# upload slots.
+max_formulas = 20
+# Maximum LaTeX source length per formula (characters).
+max_input_chars = 2000
+# Per-formula renderer timeout in seconds.
+timeout_seconds = 10
+
+[timelines]
+# Entries kept per Redis home-feed index; older entries are trimmed on
+# fan-out. Postgres remains the source of truth — this only bounds the
+# cache.
+home_max_entries = 800
+# Followers processed per fan-out batch.
+fanout_batch_size = 500
+# Statuses pulled per round-trip when a home feed is rebuilt from
+# Postgres (cache miss or cold start).
+rebuild_page_size = 400
+# Include remote authors' tags in trends/history (default: true).
+trends_include_remote = true
+# Seconds the trending-tags ranking is cached in Redis (0 = no cache).
+trends_cache_seconds = 300
+# `limit` cap on /api/v1/trends/tags (default: 20).
+trends_max_limit = 20
+# Minimum distinct authors for a tag to trend (default: 2; 0 disables).
+trends_min_accounts = 2
+
+[admin]
+# Remove follow relationships in both directions on user block.
+unfollow_blocked = true
+# Let a user see the (limited) profile of someone who blocked them.
+blockers_visible = false
+# Accounts that newly registered users automatically follow.
+auto_follow_accounts = []
+# Accounts that automatically follow every newly registered user.
+auto_followed_by = []
+# Frontend served by default.
+default_frontend = "yonder"
+# Days to retain moderation audit log entries.
+audit_log_retention_days = 365
+# 5-field cron deleting audit log entries past the retention window.
+# Set to "" to disable.
+audit_log_sweep_schedule = "0 4 * * *"
+# Days a self-service account deletion waits before the federated
+# Delete + purge run. 0 deletes immediately; a non-zero grace keeps the
+# account deactivated until the delay expires (admin-cancelable).
+account_deletion_grace_days = 0
+# 5-field cron sweeping due account deletions. Set to "" to disable.
+account_deletion_sweep_schedule = "*/15 * * * *"
+# 5-field cron removing expired account-archive exports. Set to "" to
+# disable.
+export_cleanup_schedule = "0 3 * * *"
+# Multipart size cap for account-archive import uploads (bytes).
+max_import_size = 52428800
+# Server-side directory emoji imports are read from; unset disables
+# POST /api/v1/admin/emojis/import_dir.
+# emoji_import_dir = "/var/lib/yonder/emoji-import"
+
+[frontends]
+# Directory holding installed alternative frontends, one subdirectory
+# per frontend containing a `frontend.json` manifest.
+dir = "./frontends"
+# Directory containing the built `yonder` frontend (`frontend/dist`
+# after `npm run build`); a placeholder page is served when it has no
+# index.html.
+builtin_dir = "./frontend/dist"
+# Multipart size cap for zip frontend installs (bytes).
+max_upload_size = 52428800
+# Total uncompressed-size cap applied while extracting a frontend
+# archive — zip-bomb protection (bytes).
+max_uncompressed_size = 209715200
+# Root directory filesystem frontend installs (`source = "path"`) must
+# stay inside; unset disables that source.
+# install_from_path_root = "/var/lib/yonder/frontends-src"
+# Allow installing frontends from a Git repository (`source = "git"`;
+# shells out to `git clone` and fetches remote content).
+git_enabled = false
+
+[webmentions]
+# W3C Webmention send/receive: remote sites can notify a local status
+# they linked to (it materializes as a reply by a pseudo-actor), and
+# links in local public/unlisted posts are delivered to targets'
+# Webmention endpoints. Requires `instance.domain` to be set.
+enabled = true
+# Timeout (seconds) for remote fetches — incoming source pages and
+# outgoing endpoint discovery/delivery.
+request_timeout_seconds = 10
+# Body cap (bytes) for endpoint-discovery responses.
+discovery_max_bytes = 1048576
+# Body cap (bytes) for fetched incoming source pages.
+source_max_bytes = 1048576
+# Allow targets/sources on private/loopback addresses — disables the
+# SSRF guard. Dev/test only, never in production.
+allow_private_targets = false
+
+[remote_context]
+# Remote thread expansion: ancestor paths for followed authors'
+# replies are fetched by a background job; subtrees and engagement
+# counters are expanded when a logged-in viewer opens the status
+# (GET /api/v1/statuses/{id}/context — anonymous reads only serve
+# what's stored). Repeated reads inside the grace window make no
+# remote calls. Context-only remote rows are hard-pruned by
+# CleanupRemoteActivities — off unless a schedule is set via
+# federation.remote_activity_prune_schedule (see [federation]).
+# Max ancestors a path walk climbs before leaving a gap.
+path_max = 20
+# Replies-expansion depth per selected status — deeper subtrees stay
+# lazy and expand when that reply is selected.
+descendant_depth = 2
+# `replies` items materialized per expanded level.
+descendant_breadth = 20
+# Wall-clock budget (milliseconds) for an inline /context expansion;
+# the remainder continues in a background job.
+quick_budget_ms = 3000
+# Remote object GETs a single inline expansion may issue.
+quick_max_fetches = 10
+# Seconds a status's expansion stays fresh (no remote calls).
+expansion_grace_seconds = 600
+# Seconds fetched like/boost/quote totals stay fresh.
+counts_grace_seconds = 900
+# Redis TTL (seconds) for proxied liker/booster collection pages.
+liker_page_cache_ttl_seconds = 300
+# Days without a /context read or local interaction before a
+# context-only remote status is prune-eligible.
+retention_days = 30
+# Maximum context-only rows one pruning sweep deletes.
+prune_batch = 500
+# Path-fetch jobs one remote author may trigger per hour.
+path_jobs_per_author_hour = 20
+# Optional cron refreshing subscribed remote thread roots. Unset
+# disables; delivery/Announce-driven fan-out still applies.
+# thread_refresh_schedule = "7 * * * *"
