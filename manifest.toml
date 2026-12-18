@@ -7,7 +7,7 @@ name = "Yonder"
 description.en = "Mastodon-compatible ActivityPub server in Rust"
 description.fr = ""
 
-version = "1.0.3~ynh1"
+version = "1.1.0~ynh1"
 
 maintainers = ["trendless"]
 
@@ -18,7 +18,7 @@ admindoc = "https://github.com/blacklight/yonder/tree/main/docs"
 code = "https://github.com/blacklight/yonder"
 
 [integration]
-yunohost = ">= 12.1.40.1"
+yunohost = ">= 13.0.11"
 helpers_version = "2.1"
 architectures = ["amd64"]
 multi_instance = true
@@ -39,6 +39,13 @@ ram.runtime = "50M"
     type = "group"
     default = "visitors"
 
+    [install.language]
+    ask.en = "Choose the application language"
+    ask.fr = "Choisissez la langue de l'application"
+    type = "select"
+    choices = ["en", "fr", "de", "nl", "es"]
+    default = "en"
+
     [install.admin]
     type = "user"
 
@@ -54,14 +61,15 @@ ram.runtime = "50M"
     [resources.sources]
 
         [resources.sources.main]
-        amd64.url = "https://github.com/blacklight/yonder/releases/download/v1.0.3/yonder-1.0.3-x86_64-unknown-linux-gnu.tar.xz"
-        amd64.sha256 = "d2c790ee78a4769e69ad34f1df6e714e31c62a8fc47b56552c1ca7c749c21955"
+        amd64.url = "https://github.com/blacklight/yonder/releases/download/v1.1.0/yonder-1.1.0-x86_64-unknown-linux-gnu.tar.xz"
+        amd64.sha256 = "abbcd2b022e5f319495b710b93022d8257299e00bfc53f76e180c75508191dd8"
         #rename = "yonder"
         autoupdate.strategy = "latest_github_release"
         autoupdate.asset.amd64 = "^yonder-.*-x86_64-unknown-linux-gnu.tar.xz$"
     
     [resources.system_user]
-
+    allow_email = true
+    
     [resources.install_dir]
 
     [resources.data_dir]

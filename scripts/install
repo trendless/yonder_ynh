@@ -2,7 +2,8 @@
 
 source /usr/share/yunohost/helpers
 
-ynh_app_setting_set_default --key=redis_db   --value=$(ynh_redis_get_free_db)
+redis_db=$(ynh_redis_get_free_db)
+ynh_app_setting_set --key=redis_db --value="$redis_db"
 admin_mail=$(ynh_user_get_info --username=$admin --key=mail)
 
 #=================================================
@@ -12,18 +13,7 @@ ynh_script_progression "Setting up source files..."
 
 ynh_setup_source --dest_dir="$install_dir"
 
-chmod +x "$install_dir/$app"
-
-#=================================================
-# SYSTEM CONFIGURATION
-#=================================================
-ynh_script_progression "Adding system configurations for $app..."
-
-ynh_config_add_nginx
-
-ynh_config_add_systemd
-
-yunohost service add "$app" --description="Mastodon-compatible ActivityPub server in Rust" --log=systemd
+chmod +x "$install_dir/yonder"
 
 #=================================================
 # INSTALL APP
@@ -31,18 +21,20 @@ yunohost service add "$app" --description="Mastodon-compatible ActivityPub serve
 ynh_script_progression "Installing $app..."
 
 pushd "$install_dir"
- 	ynh_hide_warnings ./yonder webpush generate-keys > vapid.txt
+ 	ynh_hide_warnings ./yonder webpush generate-keys --json > vapid.json
 popd
 
-vapid_private_key=$(grep -oP "VAPID_PRIVATE_KEY=\K.+" "$install_dir/vapid.txt")
+vapid_public_key=$(grep -oP '(?<="public_key": ")[^"]*' "$install_dir/vapid.json")
+vapid_private_key=$(grep -oP '(?<="private_key": ")[^"]*' "$install_dir/vapid.json")
+auth_secret_key=$(openssl rand -base64 48)
+
 ynh_app_setting_set --key=vapid_private_key --value="$vapid_private_key"
-vapid_public_key=$(grep -oP "VAPID_PUBLIC_KEY=\K.+" "$install_dir/vapid.txt")
 ynh_app_setting_set --key=vapid_public_key --value="$vapid_public_key"
-ynh_safe_rm "$install_dir/vapid.txt"
-ynh_app_setting_set_default --key=auth_secret_key   --value=$(openssl rand -base64 48)
+ynh_app_setting_set --key=auth_secret_key   --value="$auth_secret_key"
 
 chown -R "$app:$app" "$install_dir"
 chown -R "$app:$app" "$data_dir"
+ynh_safe_rm "$install_dir/vapid.json"
 
 #=================================================
 # ADD CONFIG
@@ -55,16 +47,38 @@ chown "$app:$app" "$install_dir/config.toml"
 ynh_config_add --template=".env" --destination="$install_dir/.env"
 chown "$app:$app" "$install_dir/.env"
 
-pushd "$install_dir"
- 	ynh_hide_warnings ./yonder user create --username "$admin" --email "$admin_mail" --role "admin" --skip-verification --password-stdin <<< "$password"
-popd
+#=================================================
+# SYSTEM CONFIGURATION
+#=================================================
+ynh_script_progression "Adding system configurations for $app..."
+
+ynh_config_add --template="cache.conf" --destination="/etc/nginx/conf.d/$app-cache.conf"
+mkdir -p "/var/cache/nginx"
+chown -R "www-data:www-data" "/var/cache/nginx"
+ynh_config_add_nginx
+
+ynh_config_add_systemd
+
+yunohost service add "$app" --description="Mastodon-compatible ActivityPub server in Rust" --log=/var/log/$app/$app.log
+
+mkdir -p "/var/log/$app"
+ynh_config_add_logrotate
 
 #=================================================
 # START SYSTEMD SERVICE
 #=================================================
 ynh_script_progression "Starting $app systemd service..."
 
-ynh_systemctl --service="$app" --action="start" --log_path=systemd #--wait_until=""
+ynh_systemctl --service="$app" --action="start" --log_path=/var/log/$app/$app.log --wait_until="listening on 127.0.0.1"
+
+#=================================================
+# ADD ADMIN ACCOUNT
+#=================================================
+ynh_script_progression "Adding admin account..."
+
+pushd "$install_dir"
+ 	ynh_hide_warnings ./yonder user create --username "$admin" --email "$admin_mail" --role "admin" --skip-verification --password-stdin <<< "$password"
+popd
 
 #=================================================
 # END OF SCRIPT

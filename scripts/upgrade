@@ -1,9 +1,5 @@
 #!/bin/bash
 
-#=================================================
-# IMPORT GENERIC HELPERS
-#=================================================
-
 source /usr/share/yunohost/helpers
 
 #=================================================
@@ -20,55 +16,46 @@ ynh_script_progression "Upgrading source files..."
 
 ynh_setup_source --dest_dir="$install_dir" --full_replace
 
-chmod +x $install_dir/warpgate
+chmod +x $install_dir/yonder
 
 #=================================================
-# UPDATE WARPGATE.YAML
+# ADD CONFIG
 #=================================================
-ynh_script_progression "Upgrading warpgate config..."
+ynh_script_progression "Adding $app config..."
 
-ynh_config_add --template="warpgate.yaml" --destination="$install_dir/warpgate.yaml"
+ynh_config_add --template="config.toml" --destination="$install_dir/config.toml"
+chown "$app:$app" "$install_dir/config.toml"
 
-chown $app:$app $install_dir/warpgate.yaml
-
-if ynh_app_upgrading_from_version_before_or_equal_to 0.21.0~ynh1; then
-    ynh_script_progression "Applying postgres fix..."
-    psql "postgresql://$db_user:$db_pwd@localhost:5432/$db_name" -c "CREATE OR REPLACE FUNCTION json_text_like(json, text) RETURNS boolean AS \$\$ SELECT \$1::text LIKE \$2; \$\$ LANGUAGE sql IMMUTABLE STRICT; CREATE OPERATOR ~~ (LEFTARG = json, RIGHTARG = text, PROCEDURE = json_text_like);"
-fi
-
-#=================================================
-# ENCRYPTION KEY
-#=================================================
-ynh_script_progression "Checking for encryption key..."
-
-if ynh_app_upgrading_from_version_before_or_equal_to 0.28.3~ynh1; then
-    ynh_script_progression "Generating encryption key..."
-    warpgate_encryption_key=$(openssl rand -base64 32)
-    ynh_app_setting_set --key=warpgate_encryption_key --value=$warpgate_encryption_key
-fi
-
-ynh_config_add --template="env" --destination="$install_dir/.env"
-
-chown $app:$app $install_dir/.env
-chmod o-rwx $install_dir/.env
+ynh_config_add --template=".env" --destination="$install_dir/.env"
+chown "$app:$app" "$install_dir/.env"
 
 #=================================================
 # REAPPLY SYSTEM CONFIGURATION
 #=================================================
 ynh_script_progression "Upgrading system configurations related to $app..."
 
+ynh_config_add --template="cache.conf" --destination="/etc/nginx/conf.d/$app-cache.conf"
 ynh_config_add_nginx
 
 ynh_config_add_systemd
 
-yunohost service add "$app" --description="Secure access to SSH, HTTPS, RDP, VNC, Kubernetes, PostgreSQL and MySQL" --log=systemd
+yunohost service add "$app" --description="Mastodon-compatible ActivityPub server in Rust" --log=/var/log/$app/$app.log
+
+#=================================================
+# RUN MIGRATIONS
+#=================================================
+ynh_script_progression "Running $app migrations..."
+
+pushd "$install_dir"
+ 	ynh_hide_warnings ./yonder migrate
+popd
 
 #=================================================
 # START SYSTEMD SERVICE
 #=================================================
 ynh_script_progression "Starting $app's systemd service..."
 
-ynh_systemctl --service="$app" --action="start" --log_path=systemd --wait_until="RDP"
+ynh_systemctl --service="$app" --action="start" --log_path=/var/log/$app/$app.log --wait_until="listening on 127.0.0.1"
 
 #=================================================
 # END OF SCRIPT

@@ -96,12 +96,12 @@ poll_interval_ms = 1000
 # Bare hostname, no scheme or path; it need not be the host the app is
 # served on. May differ from the federation origin — see
 # federation.base_url and docs/instance.md "Domains".
-domain = "{__DOMAIN__}"
+domain = "__DOMAIN__"
 name = "Yonder"
-description = "A Mastodon-compatible ActivityPub server"
+description = ""
 short_description = ""
 # BCP-47 languages the instance primarily operates in.
-languages = ["__LANG__"]
+languages = ["__LANGUAGE__"]
 # contact_name = "Instance Admin"
 # contact_email = "admin@example.com"
 # contact_url = "https://example.com/@admin"
@@ -411,7 +411,7 @@ map_provider = "osm"
 # Nominatim instance (their usage policy requires a descriptive
 # user_agent; self-hosting is recommended for busy instances);
 # provider = "google" calls the Geocoding API and needs
-# google_api_key (prefer the YONDER_EVENTS__GEOCODING__GOOGLE_API_KEY
+# google_api_key (prefer the YONDER_EVENTS__GEOCODING_GOOGLE_API_KEY
 # env var). The search endpoint is rate-limited under `search`.
 [events.geocoding]
 provider = "none"

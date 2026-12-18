@@ -1,9 +1,5 @@
 #!/bin/bash
 
-#=================================================
-# IMPORT GENERIC HELPERS
-#=================================================
-
 source /usr/share/yunohost/helpers
 
 #=================================================
@@ -33,18 +29,24 @@ ynh_psql_db_shell < ./db.sql
 ynh_script_progression "Restoring system configurations related to $app..."
 
 ynh_restore "/etc/nginx/conf.d/$domain.d/$app.conf"
+ynh_restore "/etc/nginx/conf.d/$app-cache.conf"
+mkdir -p "/var/cache/nginx"
+chown -R "www-data:www-data" "/var/cache/nginx"
 
 ynh_restore "/etc/systemd/system/$app.service"
 systemctl enable "$app.service" --quiet
 
-yunohost service add "$app" --description="Secure access to SSH, HTTPS, RDP, VNC, Kubernetes, PostgreSQL and MySQL" --log=systemd
+yunohost service add "$app" --description="Mastodon-compatible ActivityPub server in Rust" --log=/var/log/$app/$app.log
+
+ynh_restore "/etc/logrotate.d/$app"
+ynh_restore "/var/log/$app"
 
 #=================================================
 # RELOAD NGINX AND PHP-FPM OR THE APP SERVICE
 #=================================================
 ynh_script_progression "Reloading web server and $app's service..."
 
-ynh_systemctl --service="$app" --action="start" --log_path=systemd --wait_until="RDP"
+ynh_systemctl --service="$app" --action="start" --log_path="/var/log/$app/$app.log" --wait_until="listening on 127.0.0.1"
 
 ynh_systemctl --service=nginx --action=reload
 

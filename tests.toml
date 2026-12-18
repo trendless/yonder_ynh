@@ -25,5 +25,10 @@ test_format = 1.0
     # Curl tests to validate that the app works
     # -------------------------------
     [default.curl_tests]
-    #curl https://your.instance/healthz
-    #curl https://your.instance/api/v1/instance
+    
+    health.path = "/healthz"
+    
+    api_instance.base_url = "https://__DOMAIN__"
+    api_instance.path = "/api/v1/instance"
+    api_instance.expect_return_code = 200
+    api_instance.expect_content = "version"

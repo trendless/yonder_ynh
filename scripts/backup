@@ -1,9 +1,5 @@
 #!/bin/bash
 
-#=================================================
-# IMPORT GENERIC HELPERS
-#=================================================
-
 source /usr/share/yunohost/helpers
 
 ynh_print_info "Declaring files to be backed up..."
@@ -23,9 +19,14 @@ ynh_backup "$data_dir"
 #=================================================
 # BACKUP SYSTEM CONFIGURATION
 #=================================================
+
 ynh_backup "/etc/nginx/conf.d/$domain.d/$app.conf"
+ynh_backup "/etc/nginx/conf.d/$app-cache.conf"
 
 ynh_backup "/etc/systemd/system/$app.service"
+
+ynh_backup "/etc/logrotate.d/$app"
+ynh_backup "/var/log/$app"
 
 #=================================================
 # BACKUP THE DATABASE
