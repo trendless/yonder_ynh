@@ -1,0 +1,84 @@
+#:schema https://raw.githubusercontent.com/YunoHost/apps/main/schemas/manifest.v2.schema.json
+
+packaging_format = 2
+
+id = "yonder"
+name = "Yonder"
+description.en = "Mastodon-compatible ActivityPub server in Rust"
+description.fr = ""
+
+version = "1.0.3~ynh1"
+
+maintainers = ["trendless"]
+
+[upstream]
+license = "AGPL-3.0-only"
+website = "https://yonder.social"
+admindoc = "https://github.com/blacklight/yonder/tree/main/docs"
+code = "https://github.com/blacklight/yonder"
+
+[integration]
+yunohost = ">= 12.1.40.1"
+helpers_version = "2.1"
+architectures = ["amd64"]
+multi_instance = true
+
+ldap = false
+sso = false
+
+disk = "50M"
+ram.build = "50M"
+ram.runtime = "50M"
+
+[install]
+
+    [install.domain]
+    type = "domain"
+
+    [install.init_main_permission]
+    type = "group"
+    default = "visitors"
+
+    [install.admin]
+    type = "user"
+
+    [install.password]
+    type = "password"
+
+    #[install.elasticsearch_enabled]
+    #type = "boolean"
+
+
+[resources]
+
+    [resources.sources]
+
+        [resources.sources.main]
+        amd64.url = "https://github.com/blacklight/yonder/releases/download/v1.0.3/yonder-1.0.3-x86_64-unknown-linux-gnu.tar.xz"
+        amd64.sha256 = "d2c790ee78a4769e69ad34f1df6e714e31c62a8fc47b56552c1ca7c749c21955"
+        #rename = "yonder"
+        autoupdate.strategy = "latest_github_release"
+        autoupdate.asset.amd64 = "^yonder-.*-x86_64-unknown-linux-gnu.tar.xz$"
+    
+    [resources.system_user]
+
+    [resources.install_dir]
+
+    [resources.data_dir]
+
+    [resources.permissions]
+    main.url = "/"
+    api.url = "/api"
+    api.allowed = "visitors"
+    api.auth_header = false
+    api.show_tile = false
+    api.protected = true
+
+    [resources.ports]
+    host.default = 3000
+
+    [resources.apt]
+    packages = "postgresql, redis-server"
+
+    [resources.database]
+    type = "postgresql"
